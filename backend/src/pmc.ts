@@ -1,19 +1,9 @@
+import { decodeEntities } from './pubmed';
+
 const EUTILS = 'https://eutils.ncbi.nlm.nih.gov/entrez/eutils';
 const TOOL_PARAMS = 'tool=simplebl&email=contact@simplebl.app';
 const MAX_FULL_TEXT_CHARS = 12000;
 
-// Decode common XML entities and strip tags (mirrors pubmed.ts)
-function decodeEntities(str: string): string {
-  return str
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response> {
   const controller = new AbortController();

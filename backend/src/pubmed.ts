@@ -110,15 +110,17 @@ async function searchPmids(query: string): Promise<string[]> {
   return [];
 }
 
-// Decode common XML entities
-function decodeEntities(str: string): string {
+// Decode XML entities (named + numeric like &#xf8; / &#248;) and strip tags
+export function decodeEntities(str: string): string {
   return str
     .replace(/<[^>]+>/g, ' ')  // strip tags first, so decoded "<" / ">" in text survive
-    .replace(/&amp;/g, '&')
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(parseInt(d, 10)))
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
     .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&')    // last, so "&amp;lt;" stays "&lt;"
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -162,7 +164,7 @@ function parseArticle(article: string): PubMedAbstract | null {
   const title = titleMatch ? decodeEntities(titleMatch[1]) : 'Untitled';
 
   const lastNameMatch = article.match(/<LastName>([^<]+)<\/LastName>/);
-  const authors = lastNameMatch ? `${lastNameMatch[1]} et al.` : 'Unknown authors';
+  const authors = lastNameMatch ? `${decodeEntities(lastNameMatch[1])} et al.` : 'Unknown authors';
 
   const yearMatch = article.match(/<Year>(\d{4})<\/Year>/);
   const year = yearMatch ? yearMatch[1] : '';
