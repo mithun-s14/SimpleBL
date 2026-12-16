@@ -2,50 +2,74 @@ import { Study } from '../types';
 
 interface StudyLinkProps {
   study: Study;
+  index: number;
   onAsk: (study: Study) => void;
   saved: boolean;
   onToggleSave: (study: Study) => void;
+  /** dark = inside an answer panel; light = on the page */
+  tone?: 'dark' | 'light';
 }
 
-export default function StudyLink({ study, onAsk, saved, onToggleSave }: StudyLinkProps) {
+const TONES = {
+  dark: {
+    idx: 'text-panel-faint',
+    title: 'text-[#dfe2d6] hover:text-ondark-green',
+    meta: 'text-panel-faint',
+    btn: 'text-panel-faint hover:bg-[#23261e] hover:text-panel-text',
+    on: 'text-ondark-green',
+  },
+  light: {
+    idx: 'text-gray-400',
+    title: 'text-gray-900 hover:text-brand-green',
+    meta: 'text-gray-400',
+    btn: 'text-gray-400 hover:bg-[#eeefe9] hover:text-gray-900',
+    on: 'text-brand-green',
+  },
+};
+
+export default function StudyLink({ study, index, onAsk, saved, onToggleSave, tone = 'dark' }: StudyLinkProps) {
+  const t = TONES[tone];
+  const btn = `w-7 h-7 grid place-items-center rounded-md transition-[transform,background-color,color] duration-150 active:scale-[0.92]`;
   return (
-    <span className="inline-flex items-center gap-1 max-w-full">
+    <div className="grid grid-cols-[22px_minmax(0,1fr)_auto_28px_28px] items-center gap-2.5 py-[7px]">
+      <span className={`font-mono text-[11px] ${t.idx}`}>{String(index + 1).padStart(2, '0')}</span>
+      <a
+        href={study.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        title={study.title}
+        className={`line-clamp-1 text-[13px] transition-colors duration-150 ${t.title}`}
+      >
+        {study.title}
+      </a>
+      <span className={`hidden sm:inline font-mono text-[11px] whitespace-nowrap ${t.meta}`}>PMID {study.pmid}</span>
       <button
         type="button"
         onClick={() => onAsk(study)}
-        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-gray-50 text-gray-500 text-xs text-left border border-gray-200 hover:bg-brand-green-light hover:text-brand-green-dark hover:border-brand-green/20 transition-all duration-200 min-w-0"
+        aria-label="Ask about this study"
+        title="Ask about this study"
+        className={`${btn} ${t.btn}`}
       >
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <rect x="0.5" y="1" width="9" height="6" rx="1.5" stroke="currentColor" strokeWidth="1" />
-          <path d="M3 8.5L4.2 7H3z" fill="currentColor" />
+        <svg width="13" height="13" viewBox="0 0 13 13" fill="none">
+          <path
+            d="M2 2.5h9a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H6l-2.5 2v-2H2a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1Z"
+            stroke="currentColor"
+            strokeWidth="1.2"
+            strokeLinejoin="round"
+          />
         </svg>
-        <span className="line-clamp-1">{study.title}</span>
-        <a
-          href={study.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={(e) => e.stopPropagation()}
-          aria-label="Open on PubMed"
-          className="flex-shrink-0 opacity-60 hover:opacity-100"
-        >
-          <svg width="9" height="9" viewBox="0 0 9 9" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M1 8L8 1M8 1H3.5M8 1V5.5" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </a>
       </button>
       <button
         type="button"
         onClick={() => onToggleSave(study)}
         aria-label={saved ? 'Remove from saved studies' : 'Save study'}
         aria-pressed={saved}
-        className={`flex-shrink-0 p-1 rounded-full transition-colors ${
-          saved ? 'text-brand-green' : 'text-gray-300 hover:text-brand-green'
-        }`}
+        className={`${btn} ${saved ? t.on : t.btn}`}
       >
-        <svg width="11" height="12" viewBox="0 0 11 12" fill={saved ? 'currentColor' : 'none'}>
-          <path d="M1.5 1.5h8v9L5.5 8l-4 2.5z" stroke="currentColor" strokeWidth="1.2" strokeLinejoin="round" />
+        <svg width="12" height="14" viewBox="0 0 12 14" fill={saved ? 'currentColor' : 'none'}>
+          <path d="M1.5 1.5h9v11L6 9.5l-4.5 3z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
         </svg>
       </button>
-    </span>
+    </div>
   );
 }

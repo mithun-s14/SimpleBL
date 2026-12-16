@@ -1,37 +1,41 @@
-import { useState, useRef, useEffect, KeyboardEvent, ChangeEvent } from 'react';
-import { ThinkingOrb } from 'thinking-orbs';
+import { useState, useRef, useEffect, KeyboardEvent, ChangeEvent, FormEvent } from 'react';
 import { SearchResult, Study } from '../types';
-import TopicChip from './TopicChip';
 import ResultCard from './ResultCard';
 import StudyChatModal from './StudyChatModal';
 import StudyLink from './StudyLink';
 import { supabase } from '../supabase';
 import { useStudyChat } from '../useStudyChat';
 
-const TOPICS = [
-  'Strength',
-  'Hypertrophy',
-  'Nutrition',
-  'Recovery',
-  'Creatine',
-  'Cardio',
-  'Carbohydrates',
+const EXAMPLES = [
+  'Is creatine worth taking?',
+  'How many sets per week to build muscle?',
+  'Do I need to train to failure?',
+  'How much protein do I need?',
 ];
 
+interface Turn {
+  id: number;
+  query: string;
+  status: 'loading' | 'done' | 'error';
+  result?: SearchResult;
+  error?: string;
+}
+
 interface SearchPanelProps {
+  active: boolean;
   userId: string | null;
   onRequireLogin: () => void;
 }
 
 const pubmedUrl = (pmid: string) => `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export default function SearchPanel({ userId, onRequireLogin }: SearchPanelProps) {
+export default function SearchPanel({ active, userId, onRequireLogin }: SearchPanelProps) {
   const [query, setQuery] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const [result, setResult] = useState<SearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [activeChip, setActiveChip] = useState<string | null>(null);
+  const lastTurnRef = useRef<HTMLDivElement>(null);
+  const nextId = useRef(0);
+  const [turns, setTurns] = useState<Turn[]>([]);
 
   const [activeStudy, setActiveStudy] = useState<Study | null>(null);
   const studyChat = useStudyChat();
@@ -53,6 +57,26 @@ export default function SearchPanel({ userId, onRequireLogin }: SearchPanelProps
       );
   }, [userId]);
 
+  // "/" jumps to the composer
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (e.key !== '/' || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable) return;
+      e.preventDefault();
+      textareaRef.current?.focus();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [active]);
+
+  // Bring the newest question (and later its answer) into view
+  const lastTurn = turns[turns.length - 1];
+  useEffect(() => {
+    if (!lastTurn) return;
+    lastTurnRef.current?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [lastTurn?.id, lastTurn?.status]);
+
   const handleToggleSave = async (study: Study) => {
     if (!userId) {
       onRequireLogin();
@@ -67,33 +91,32 @@ export default function SearchPanel({ userId, onRequireLogin }: SearchPanelProps
     if (error) setSavedStudies(prev);
   };
 
-  const search = async (q: string) => {
-    if (!q.trim()) return;
-    setLoading(true);
-    setError(null);
-    setResult(null);
+  const updateTurn = (id: number, patch: Partial<Turn>) =>
+    setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+
+  const search = async (raw: string) => {
+    const q = raw.trim();
+    if (!q) return;
+    const id = nextId.current++;
+    setTurns((prev) => [...prev, { id, query: q, status: 'loading' }]);
 
     try {
       const apiBase = import.meta.env.VITE_API_BASE_URL ?? '';
       const res = await fetch(`${apiBase}/api/search`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q.trim() }),
+        body: JSON.stringify({ query: q }),
       });
-
       if (!res.ok) {
         const err = (await res.json()) as { error?: string };
         throw new Error(err.error ?? 'Could not load results.');
       }
-
-      const data = (await res.json()) as SearchResult;
-      setResult(data);
+      updateTurn(id, { status: 'done', result: (await res.json()) as SearchResult });
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'Could not load results. Please try again.'
-      );
-    } finally {
-      setLoading(false);
+      updateTurn(id, {
+        status: 'error',
+        error: err instanceof Error ? err.message : 'Could not load results. Please try again.',
+      });
     }
   };
 
@@ -104,6 +127,14 @@ export default function SearchPanel({ userId, onRequireLogin }: SearchPanelProps
     el.style.height = `${el.scrollHeight}px`;
   };
 
+  const submit = (e?: FormEvent) => {
+    e?.preventDefault();
+    if (!query.trim()) return;
+    search(query);
+    setQuery('');
+    requestAnimationFrame(resizeTextarea);
+  };
+
   const handleQueryChange = (e: ChangeEvent<HTMLTextAreaElement>) => {
     setQuery(e.target.value);
     resizeTextarea();
@@ -112,170 +143,153 @@ export default function SearchPanel({ userId, onRequireLogin }: SearchPanelProps
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      setActiveChip(null);
-      search(query);
+      submit();
     }
-  };
-
-  const handleChipClick = (topic: string) => {
-    if (activeChip === topic) {
-      setActiveChip(null);
-      setQuery('');
-      requestAnimationFrame(resizeTextarea);
-      return;
-    }
-    setActiveChip(topic);
-    setQuery(topic);
-    search(topic);
-    requestAnimationFrame(resizeTextarea);
-  };
-
-  const handleSearchClick = () => {
-    setActiveChip(null);
-    search(query);
-  };
-
-  const handleAskStudy = (study: Study) => {
-    setActiveStudy(study);
   };
 
   return (
-    <div className="space-y-4">
-      {/* Search input */}
-      <div className="relative">
-        <div className="absolute top-3 left-4 flex items-center pointer-events-none">
-          <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
-            <path
-              d="M6.5 11.5A5 5 0 1 0 6.5 1.5a5 5 0 0 0 0 10ZM13 13l-2.5-2.5"
-              stroke="#9CA3AF"
-              strokeWidth="1.4"
-              strokeLinecap="round"
+    <>
+      <main className="relative max-w-thread mx-auto px-6 pt-2 pb-48">
+        {turns.length === 0 ? (
+          <section className="pt-[7vh] animate-enter">
+            <img
+              src={`${import.meta.env.BASE_URL}simplebl_logo.png`}
+              alt=""
+              className="w-16 h-16 mix-blend-multiply"
             />
-          </svg>
-        </div>
-        <textarea
-          ref={textareaRef}
-          value={query}
-          onChange={handleQueryChange}
-          onKeyDown={handleKeyDown}
-          placeholder="Search any lifting topic…"
-          rows={1}
-          maxLength={1000}
-          className="w-full pl-10 pr-11 py-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-900 placeholder-gray-400 outline-none focus:border-brand-green focus:ring-2 focus:ring-brand-green/10 transition-all duration-200 shadow-sm resize-none overflow-hidden leading-normal"
-        />
-        <button
-          onClick={handleSearchClick}
-          disabled={loading || !query.trim()}
-          className="absolute top-0 right-0 flex items-center px-3 h-11"
-          aria-label="Search"
-        >
-          <div
-            className={`p-1.5 rounded-lg transition-colors duration-200 ${
-              loading || !query.trim()
-                ? 'text-gray-300'
-                : 'text-brand-green hover:bg-brand-green-light'
-            }`}
-          >
-            {loading ? (
-              <svg
-                className="animate-spin"
-                width="15"
-                height="15"
-                viewBox="0 0 15 15"
-                fill="none"
-              >
-                <circle
-                  cx="7.5"
-                  cy="7.5"
-                  r="5.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeDasharray="11 22"
-                  strokeLinecap="round"
-                />
-              </svg>
-            ) : (
-              <svg width="15" height="15" viewBox="0 0 15 15" fill="none">
-                <path
-                  d="M2.5 7.5H12.5M8.5 3.5L12.5 7.5L8.5 11.5"
-                  stroke="currentColor"
-                  strokeWidth="1.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
+            <h1 className="font-display font-extrabold text-[clamp(30px,5vw,42px)] leading-[1.05] tracking-[-0.035em] text-gray-900 mt-4 mb-2">
+              Ask about lifting.
+              <br />
+              <span className="text-brand-green">Get the studies, both sides.</span>
+            </h1>
+            <p className="text-[15px] text-gray-500 mb-7">
+              Every answer is built from PubMed abstracts and rated by how much researchers agree.
+            </p>
+            <div className="rounded-[14px] border border-line bg-surface shadow-soft overflow-hidden divide-y divide-[#e7e8e2]">
+              {EXAMPLES.map((q) => (
+                <button
+                  key={q}
+                  onClick={() => search(q)}
+                  className="w-full flex items-center justify-between gap-3 px-4 py-[13px] text-left text-[15px] text-gray-900 transition-colors duration-150 hover:bg-[#eeefe9]"
+                >
+                  {q}
+                  <span className="text-gray-400" aria-hidden="true">→</span>
+                </button>
+              ))}
+            </div>
+
+            {savedStudies.length > 0 && (
+              <div className="mt-8">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-gray-400 mb-2">
+                  Your saved studies
+                </p>
+                <div className="rounded-[14px] border border-line bg-surface shadow-soft px-4 py-2">
+                  {savedStudies.map((study, i) => (
+                    <StudyLink
+                      key={study.pmid}
+                      tone="light"
+                      study={study}
+                      index={i}
+                      onAsk={setActiveStudy}
+                      saved
+                      onToggleSave={handleToggleSave}
+                    />
+                  ))}
+                </div>
+              </div>
             )}
+          </section>
+        ) : (
+          turns.map((turn, i) => {
+            const isLast = i === turns.length - 1;
+            return (
+              <div key={turn.id} ref={isLast ? lastTurnRef : undefined} className="my-7 scroll-mt-4">
+                <div className="flex justify-end mb-3.5 animate-enter">
+                  <p className="max-w-[80%] bg-brand-green text-white font-semibold px-3.5 py-2 rounded-[16px_16px_4px_16px]">
+                    {turn.query}
+                  </p>
+                </div>
+
+                {turn.status === 'loading' && (
+                  <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-[14px] border border-panel-line bg-panel text-panel-muted text-[13px] shadow-float animate-enter">
+                    <span className="w-3 h-3 rounded-full border-[1.5px] border-current border-t-transparent animate-spin opacity-60" />
+                    Searching PubMed…
+                  </div>
+                )}
+
+                {turn.status === 'error' && (
+                  <div className="rounded-[14px] border border-panel-line bg-panel px-[18px] py-4 shadow-float animate-enter">
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-ondark-coral mb-1.5">
+                      No answer
+                    </p>
+                    <p className="text-[14.5px] text-panel-body">{turn.error}</p>
+                  </div>
+                )}
+
+                {turn.status === 'done' && turn.result && (
+                  <div className="animate-enter">
+                    <ResultCard
+                      result={turn.result}
+                      onAskStudy={setActiveStudy}
+                      savedPmids={savedPmids}
+                      onToggleSave={handleToggleSave}
+                    />
+                  </div>
+                )}
+
+                {isLast && turn.status !== 'loading' && (
+                  <div className="flex flex-wrap gap-2 mt-3 animate-enter">
+                    {EXAMPLES.filter((q) => q !== turn.query).slice(0, 3).map((q) => (
+                      <button
+                        key={q}
+                        onClick={() => search(q)}
+                        className="px-3 py-1.5 rounded-full border border-line text-[13px] text-gray-900 transition-[transform,border-color] duration-150 hover:border-brand-green active:scale-[0.97]"
+                      >
+                        {q}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </main>
+
+      {/* Composer, docked to the bottom */}
+      <div className="fixed inset-x-0 bottom-0 z-10 px-6 pt-4 pb-6 bg-gradient-to-t from-page from-55% to-page/0">
+        <form
+          onSubmit={submit}
+          className="max-w-[752px] mx-auto bg-surface border border-line rounded-[14px] shadow-dock transition-[border-color,box-shadow] duration-150 focus-within:border-brand-green focus-within:shadow-[0_0_0_3px_rgba(27,94,32,0.14),0_16px_40px_rgba(0,0,0,0.12)]"
+        >
+          <div className="flex items-end gap-2 py-2 pr-2 pl-4">
+            <textarea
+              ref={textareaRef}
+              value={query}
+              onChange={handleQueryChange}
+              onKeyDown={handleKeyDown}
+              rows={1}
+              maxLength={1000}
+              aria-label="Ask a question"
+              placeholder={turns.length ? 'Ask a follow-up or a new question…' : 'Ask about training, nutrition, recovery…'}
+              className="flex-1 min-w-0 max-h-40 py-[7px] bg-transparent text-[15px] text-gray-900 placeholder-gray-400 outline-none resize-none leading-normal"
+            />
+            <button
+              type="submit"
+              disabled={!query.trim()}
+              className="h-[34px] px-3.5 rounded-lg bg-brand-green text-white font-semibold transition-[transform,opacity] duration-150 active:scale-[0.97] disabled:opacity-40"
+            >
+              Ask
+            </button>
           </div>
-        </button>
+          <div className="flex gap-4 px-4 py-2 border-t border-[#e7e8e2] font-mono text-[11px] text-gray-400">
+            <span><b className="font-medium text-gray-500">↵</b> ask</span>
+            <span className="hidden sm:inline"><b className="font-medium text-gray-500">/</b> focus</span>
+            <span className="ml-auto">Answers from PubMed abstracts</span>
+          </div>
+        </form>
       </div>
 
-      {/* Topic chips */}
-      <div className="flex flex-wrap gap-2">
-        {TOPICS.map((topic) => (
-          <TopicChip
-            key={topic}
-            label={topic}
-            active={activeChip === topic}
-            onClick={() => handleChipClick(topic)}
-          />
-        ))}
-      </div>
-
-      {/* Loading state */}
-      {loading && (
-        <div className="flex justify-center py-4">
-          <ThinkingOrb state="connecting" size={64} />
-        </div>
-      )}
-
-      {/* Error state */}
-      {error && !loading && (
-        <div className="flex items-start gap-3 bg-red-50 border border-red-200 rounded-xl p-4">
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            className="flex-shrink-0 mt-0.5 text-red-400"
-          >
-            <circle cx="8" cy="8" r="7" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M8 5v4M8 11v.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          </svg>
-          <p className="text-sm text-red-600">{error}</p>
-        </div>
-      )}
-
-      {/* Result */}
-      {result && !loading && (
-        <ResultCard
-          result={result}
-          onAskStudy={handleAskStudy}
-          savedPmids={savedPmids}
-          onToggleSave={handleToggleSave}
-        />
-      )}
-
-      {/* Saved studies */}
-      {savedStudies.length > 0 && (
-        <div>
-          <h3 className="text-[10px] font-semibold font-mono uppercase tracking-widest text-gray-400 mb-2.5">
-            Your saved studies
-          </h3>
-          <div className="flex flex-wrap gap-2">
-            {savedStudies.map((study) => (
-              <StudyLink
-                key={study.pmid}
-                study={study}
-                onAsk={handleAskStudy}
-                saved
-                onToggleSave={handleToggleSave}
-              />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Study chat modal */}
       {activeStudy && (
         <StudyChatModal
           study={activeStudy}
@@ -286,22 +300,6 @@ export default function SearchPanel({ userId, onRequireLogin }: SearchPanelProps
           onClose={() => setActiveStudy(null)}
         />
       )}
-
-      {/* Empty state */}
-      {!result && !loading && !error && (
-        <div className="flex flex-col items-center justify-center py-14 text-gray-400 animate-fade-in">
-          <div className="w-12 h-12 rounded-xl bg-gray-100 flex items-center justify-center mb-3">
-            <svg width="22" height="22" viewBox="0 0 22 22" fill="none">
-              <rect x="3" y="9.5" width="3" height="3" rx="0.75" stroke="#D1D5DB" strokeWidth="1.25" />
-              <rect x="16" y="9.5" width="3" height="3" rx="0.75" stroke="#D1D5DB" strokeWidth="1.25" />
-              <rect x="6" y="7.5" width="2" height="7" rx="0.75" stroke="#D1D5DB" strokeWidth="1.25" />
-              <rect x="14" y="7.5" width="2" height="7" rx="0.75" stroke="#D1D5DB" strokeWidth="1.25" />
-              <rect x="8" y="10" width="6" height="2" rx="0.75" stroke="#D1D5DB" strokeWidth="1.25" />
-            </svg>
-          </div>
-          <p className="text-sm">Search a topic or pick a category above</p>
-        </div>
-      )}
-    </div>
+    </>
   );
 }

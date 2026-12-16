@@ -18,33 +18,30 @@ export default function App() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="max-w-content mx-auto px-4 py-8 sm:py-10">
-        <Header
-          email={session?.user.email ?? null}
-          onLogin={() => setShowAuth(true)}
-          onLogout={() => supabase.auth.signOut()}
+    <div className="min-h-screen bg-page relative">
+      <img
+        src={`${import.meta.env.BASE_URL}simplebl_logo.png`}
+        alt=""
+        aria-hidden="true"
+        className="fixed -right-10 -bottom-16 w-[520px] opacity-[0.07] mix-blend-multiply pointer-events-none select-none"
+      />
+      <Header
+        page={page}
+        onPage={setPage}
+        email={session?.user.email ?? null}
+        onLogin={() => setShowAuth(true)}
+        onLogout={() => supabase.auth.signOut()}
+      />
+      {/* hidden, not unmounted, so each tab keeps its state when switching */}
+      <div hidden={page !== 'search'}>
+        <SearchPanel
+          active={page === 'search'}
+          userId={session?.user.id ?? null}
+          onRequireLogin={() => setShowAuth(true)}
         />
-        <div className="flex justify-center gap-1 text-xs">
-          {(['search', 'discuss'] as const).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPage(p)}
-              className={`px-3 py-1.5 rounded-full ${
-                page === p ? 'bg-brand-green-light text-brand-green-dark font-medium' : 'text-gray-500 hover:text-gray-900'
-              }`}
-            >
-              {p === 'search' ? 'Search topics' : 'Discuss a study'}
-            </button>
-          ))}
-        </div>
-        {/* hidden, not unmounted, so each tab keeps its state when switching */}
-        <div className="mt-6" hidden={page !== 'search'}>
-          <SearchPanel userId={session?.user.id ?? null} onRequireLogin={() => setShowAuth(true)} />
-        </div>
-        <div className="mt-6" hidden={page !== 'discuss'}>
-          <DiscussPanel />
-        </div>
+      </div>
+      <div className="relative max-w-thread mx-auto px-6 pt-2 pb-16" hidden={page !== 'discuss'}>
+        <DiscussPanel />
       </div>
       {showAuth && <AuthModal onDone={() => setShowAuth(false)} />}
     </div>

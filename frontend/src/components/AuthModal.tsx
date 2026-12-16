@@ -33,33 +33,40 @@ export default function AuthModal({ onDone }: AuthModalProps) {
   };
 
   const inputClass =
-    'w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none focus:border-brand-green focus:ring-2 focus:ring-brand-green/10';
+    'mt-1 w-full px-3 py-2 bg-white border border-line rounded-lg text-[14px] text-gray-900 outline-none transition-[border-color,box-shadow] duration-150 focus:border-brand-green focus:shadow-[0_0_0_3px_rgba(27,94,32,0.14)]';
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#16181a]/30 backdrop-blur-[2px] px-4 animate-fade-in"
+      onClick={(e) => e.target === e.currentTarget && onDone()}
+    >
       <form
         onSubmit={handleSubmit}
-        className="bg-white w-full max-w-sm rounded-xl border border-gray-200 shadow-lg p-5 space-y-3 animate-slide-up"
+        role="dialog"
+        aria-modal="true"
+        aria-label={mode === 'login' ? 'Log in' : 'Create an account'}
+        className="bg-surface w-full max-w-sm rounded-[14px] border border-line shadow-float p-6 space-y-4 animate-slide-up"
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-gray-900">
+          <h2 className="flex items-center gap-2 font-display font-extrabold text-[19px] tracking-tight text-gray-900">
+            <img src={`${import.meta.env.BASE_URL}simplebl_logo.png`} alt="" className="w-6 h-6 mix-blend-multiply" />
             {mode === 'login' ? 'Log in' : 'Create an account'}
           </h2>
           <button
             type="button"
             onClick={onDone}
             aria-label="Close"
-            className="text-gray-400 hover:text-gray-600 p-1"
+            className="w-7 h-7 grid place-items-center rounded-md text-gray-400 transition-colors duration-150 hover:bg-[#eeefe9] hover:text-gray-900"
           >
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
               <path d="M1 1L13 13M13 1L1 13" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
             </svg>
           </button>
         </div>
-        <p className="text-xs text-gray-400">Save studies to your own library.</p>
+        <p className="text-[13px] text-gray-500 !mt-1">Save studies to your own library.</p>
 
         <label className="block">
-          <span className="text-xs text-gray-500">Email</span>
+          <span className="text-[13px] font-medium text-gray-600">Email</span>
           <input
             type="email"
             required
@@ -70,7 +77,7 @@ export default function AuthModal({ onDone }: AuthModalProps) {
           />
         </label>
         <label className="block">
-          <span className="text-xs text-gray-500">Password</span>
+          <span className="text-[13px] font-medium text-gray-600">Password</span>
           <input
             type="password"
             required
@@ -82,18 +89,18 @@ export default function AuthModal({ onDone }: AuthModalProps) {
           />
         </label>
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {notice && <p className="text-sm text-brand-green-dark">{notice}</p>}
+        {error && <p className="text-[13px] text-brand-coral">{error}</p>}
+        {notice && <p className="text-[13px] text-brand-green">{notice}</p>}
 
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-2 rounded-lg text-sm font-medium bg-brand-green text-white hover:opacity-90 disabled:opacity-50"
+          className="w-full h-10 rounded-lg text-[14px] font-semibold bg-brand-green text-white transition-[transform,opacity] duration-150 active:scale-[0.98] disabled:opacity-50"
         >
           {loading ? '…' : mode === 'login' ? 'Log in' : 'Sign up'}
         </button>
 
-        <p className="text-xs text-gray-500 text-center">
+        <p className="text-[13px] text-gray-500 text-center">
           {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
           <button
             type="button"
@@ -102,7 +109,7 @@ export default function AuthModal({ onDone }: AuthModalProps) {
               setError(null);
               setNotice(null);
             }}
-            className="text-brand-green hover:underline"
+            className="font-medium text-brand-green hover:underline"
           >
             {mode === 'login' ? 'Sign up' : 'Log in'}
           </button>
