@@ -33,9 +33,9 @@ const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: r
 export default function SearchPanel({ active, userId, onRequireLogin }: SearchPanelProps) {
   const [query, setQuery] = useState('');
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const lastTurnRef = useRef<HTMLDivElement>(null);
   const nextId = useRef(0);
-  const [turns, setTurns] = useState<Turn[]>([]);
+  // One question at a time: a new question replaces the previous answer
+  const [turn, setTurn] = useState<Turn | null>(null);
 
   const [activeStudy, setActiveStudy] = useState<Study | null>(null);
   const studyChat = useStudyChat();
@@ -70,12 +70,10 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
     return () => document.removeEventListener('keydown', onKey);
   }, [active]);
 
-  // Bring the newest question (and later its answer) into view
-  const lastTurn = turns[turns.length - 1];
+  // Each new question starts at the top of the page
   useEffect(() => {
-    if (!lastTurn) return;
-    lastTurnRef.current?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
-  }, [lastTurn?.id, lastTurn?.status]);
+    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+  }, [turn?.id]);
 
   const handleToggleSave = async (study: Study) => {
     if (!userId) {
@@ -91,14 +89,15 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
     if (error) setSavedStudies(prev);
   };
 
+  // Ignore late responses to a question that has since been replaced
   const updateTurn = (id: number, patch: Partial<Turn>) =>
-    setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+    setTurn((prev) => (prev?.id === id ? { ...prev, ...patch } : prev));
 
   const search = async (raw: string) => {
     const q = raw.trim();
     if (!q) return;
     const id = nextId.current++;
-    setTurns((prev) => [...prev, { id, query: q, status: 'loading' }]);
+    setTurn({ id, query: q, status: 'loading' });
 
     try {
       const apiBase = import.meta.env.VITE_API_BASE_URL ?? '';
@@ -150,7 +149,7 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
   return (
     <>
       <main className="relative max-w-thread mx-auto px-6 pt-2 pb-48">
-        {turns.length === 0 ? (
+        {!turn ? (
           <section className="pt-[7vh] animate-enter">
             <img
               src={`${import.meta.env.BASE_URL}simplebl_logo.png`}
@@ -199,59 +198,61 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
             )}
           </section>
         ) : (
-          turns.map((turn, i) => {
-            const isLast = i === turns.length - 1;
-            return (
-              <div key={turn.id} ref={isLast ? lastTurnRef : undefined} className="my-7 scroll-mt-4">
-                <div className="flex justify-end mb-3.5 animate-enter">
-                  <p className="max-w-[80%] bg-brand-green text-white font-semibold px-3.5 py-2 rounded-[16px_16px_4px_16px]">
-                    {turn.query}
-                  </p>
-                </div>
+          <div key={turn.id} className="my-7">
+            <div className="flex items-center justify-between gap-4 mb-3.5 animate-enter">
+              <button
+                onClick={() => setTurn(null)}
+                className="text-[13px] text-gray-500 transition-colors duration-150 hover:text-gray-900"
+              >
+                ← Start over
+              </button>
+              <p className="max-w-[80%] bg-brand-green text-white font-semibold px-3.5 py-2 rounded-[16px_16px_4px_16px]">
+                {turn.query}
+              </p>
+            </div>
 
-                {turn.status === 'loading' && (
-                  <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-[14px] border border-line bg-surface text-gray-500 text-[13px] shadow-soft animate-enter">
-                    <span className="w-3 h-3 rounded-full border-[1.5px] border-current border-t-transparent animate-spin opacity-60" />
-                    Searching PubMed…
-                  </div>
-                )}
-
-                {turn.status === 'error' && (
-                  <div className="rounded-[14px] border border-line bg-surface px-[18px] py-4 shadow-soft animate-enter">
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-brand-coral mb-1.5">
-                      No answer
-                    </p>
-                    <p className="text-[14.5px] text-gray-700">{turn.error}</p>
-                  </div>
-                )}
-
-                {turn.status === 'done' && turn.result && (
-                  <div className="animate-enter">
-                    <ResultCard
-                      result={turn.result}
-                      onAskStudy={setActiveStudy}
-                      savedPmids={savedPmids}
-                      onToggleSave={handleToggleSave}
-                    />
-                  </div>
-                )}
-
-                {isLast && turn.status !== 'loading' && (
-                  <div className="flex flex-wrap gap-2 mt-3 animate-enter">
-                    {EXAMPLES.filter((q) => q !== turn.query).slice(0, 3).map((q) => (
-                      <button
-                        key={q}
-                        onClick={() => search(q)}
-                        className="px-3 py-1.5 rounded-full border border-line text-[13px] text-gray-900 transition-[transform,border-color] duration-150 hover:border-brand-green active:scale-[0.97]"
-                      >
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-                )}
+            {turn.status === 'loading' && (
+              <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-[14px] border border-line bg-surface text-gray-500 text-[13px] shadow-soft animate-enter">
+                <span className="w-3 h-3 rounded-full border-[1.5px] border-current border-t-transparent animate-spin opacity-60" />
+                Searching PubMed…
               </div>
-            );
-          })
+            )}
+
+            {turn.status === 'error' && (
+              <div className="rounded-[14px] border border-line bg-surface px-[18px] py-4 shadow-soft animate-enter">
+                <p className="font-mono text-[11px] uppercase tracking-wider text-brand-coral mb-1.5">
+                  No answer
+                </p>
+                <p className="text-[14.5px] text-gray-700">{turn.error}</p>
+              </div>
+            )}
+
+            {turn.status === 'done' && turn.result && (
+              <div className="animate-enter">
+                <ResultCard
+                  result={turn.result}
+                  onAskStudy={setActiveStudy}
+                  savedPmids={savedPmids}
+                  onToggleSave={handleToggleSave}
+                />
+              </div>
+            )}
+
+            {turn.status !== 'loading' && (
+              <div className="flex flex-wrap items-center gap-2 mt-4 animate-enter">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-gray-400 mr-1">Try</span>
+                {EXAMPLES.filter((q) => q !== turn.query).slice(0, 3).map((q) => (
+                  <button
+                    key={q}
+                    onClick={() => search(q)}
+                    className="px-3 py-1.5 rounded-full border border-line text-[13px] text-gray-900 transition-[transform,border-color] duration-150 hover:border-brand-green active:scale-[0.97]"
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </main>
 
@@ -270,7 +271,7 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
               rows={1}
               maxLength={1000}
               aria-label="Ask a question"
-              placeholder={turns.length ? 'Ask a follow-up or a new question…' : 'Ask about training, nutrition, recovery…'}
+              placeholder={turn ? 'Ask a new question…' : 'Ask about training, nutrition, recovery…'}
               className="flex-1 min-w-0 max-h-40 py-[7px] bg-transparent text-[15px] text-gray-900 placeholder-gray-400 outline-none resize-none leading-normal"
             />
             <button
