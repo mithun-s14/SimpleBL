@@ -80,11 +80,9 @@ export default function DiscussPanel() {
     <section className="pt-[4vh] animate-enter">
       <h1 className="font-display font-extrabold text-[clamp(28px,4.5vw,38px)] leading-[1.05] tracking-[-0.035em] text-gray-900 mb-2">
         Discuss a study.
-        <br />
-        <span className="text-brand-green">Push back on the evidence.</span>
       </h1>
       <p className="text-[15px] text-gray-500 mb-6">
-        Find a paper by keyword or PMID, then argue with it. Answers stick to what the paper says.
+        Find a paper by keyword or PMID and push back on it. Answers stick to what the paper says.
       </p>
 
       <form

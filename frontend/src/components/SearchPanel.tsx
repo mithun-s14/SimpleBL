@@ -158,11 +158,9 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
             />
             <h1 className="font-display font-extrabold text-[clamp(30px,5vw,42px)] leading-[1.05] tracking-[-0.035em] text-gray-900 mt-4 mb-2">
               Ask about lifting.
-              <br />
-              <span className="text-brand-green">See what the research says for and against.</span>
             </h1>
             <p className="text-[15px] text-gray-500 mb-7">
-              Every answer is built from PubMed abstracts and rated by how much researchers agree.
+              See what PubMed research says for and against, rated by how much researchers agree.
             </p>
             <div className="rounded-[14px] border border-line bg-surface shadow-soft overflow-hidden divide-y divide-[#e7e8e2]">
               {EXAMPLES.map((q) => (
