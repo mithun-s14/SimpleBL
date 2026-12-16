@@ -187,7 +187,6 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
                   {savedStudies.map((study, i) => (
                     <StudyLink
                       key={study.pmid}
-                      tone="light"
                       study={study}
                       index={i}
                       onAsk={setActiveStudy}
@@ -211,18 +210,18 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
                 </div>
 
                 {turn.status === 'loading' && (
-                  <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-[14px] border border-panel-line bg-panel text-panel-muted text-[13px] shadow-float animate-enter">
+                  <div className="inline-flex items-center gap-2.5 px-4 py-3 rounded-[14px] border border-line bg-surface text-gray-500 text-[13px] shadow-soft animate-enter">
                     <span className="w-3 h-3 rounded-full border-[1.5px] border-current border-t-transparent animate-spin opacity-60" />
                     Searching PubMed…
                   </div>
                 )}
 
                 {turn.status === 'error' && (
-                  <div className="rounded-[14px] border border-panel-line bg-panel px-[18px] py-4 shadow-float animate-enter">
-                    <p className="font-mono text-[11px] uppercase tracking-wider text-ondark-coral mb-1.5">
+                  <div className="rounded-[14px] border border-line bg-surface px-[18px] py-4 shadow-soft animate-enter">
+                    <p className="font-mono text-[11px] uppercase tracking-wider text-brand-coral mb-1.5">
                       No answer
                     </p>
-                    <p className="text-[14.5px] text-panel-body">{turn.error}</p>
+                    <p className="text-[14.5px] text-gray-700">{turn.error}</p>
                   </div>
                 )}
 

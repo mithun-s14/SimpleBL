@@ -113,15 +113,15 @@ export default function DiscussPanel() {
 
       <div className="mt-5">
         {loading && (
-          <div className="inline-flex items-center gap-2.5 rounded-[14px] border border-panel-line bg-panel px-4 py-3 text-[13px] text-panel-muted shadow-float animate-enter">
+          <div className="inline-flex items-center gap-2.5 rounded-[14px] border border-line bg-surface px-4 py-3 text-[13px] text-gray-500 shadow-soft animate-enter">
             <span className="w-3 h-3 rounded-full border-[1.5px] border-current border-t-transparent animate-spin opacity-60" />
             Searching PubMed…
           </div>
         )}
         {error && (
-          <div className="rounded-[14px] border border-panel-line bg-panel px-[18px] py-4 shadow-float animate-enter">
-            <p className="font-mono text-[11px] uppercase tracking-wider text-ondark-coral mb-1.5">Search failed</p>
-            <p className="text-[14.5px] text-panel-body">{error}</p>
+          <div className="rounded-[14px] border border-line bg-surface px-[18px] py-4 shadow-soft animate-enter">
+            <p className="font-mono text-[11px] uppercase tracking-wider text-brand-coral mb-1.5">Search failed</p>
+            <p className="text-[14.5px] text-gray-700">{error}</p>
           </div>
         )}
         {results && results.length === 0 && (

@@ -54,7 +54,7 @@ export default function StudyChatModal({
   };
 
   const assistantBubble =
-    'max-w-[88%] rounded-[4px_16px_16px_16px] border border-panel-line bg-panel px-3.5 py-2.5 text-[14px] leading-relaxed text-panel-body';
+    'max-w-[88%] rounded-[4px_16px_16px_16px] border border-line bg-white px-3.5 py-2.5 text-[14px] leading-relaxed text-gray-700';
 
   const panel = (
     <div
@@ -129,7 +129,7 @@ export default function StudyChatModal({
           )
         )}
         {loading && (
-          <div className="inline-flex items-center gap-2.5 rounded-[14px] border border-panel-line bg-panel px-3.5 py-2.5 text-[13px] text-panel-muted animate-enter">
+          <div className="inline-flex items-center gap-2.5 rounded-[14px] border border-line bg-white px-3.5 py-2.5 text-[13px] text-gray-500 animate-enter">
             <span className="w-3 h-3 rounded-full border-[1.5px] border-current border-t-transparent animate-spin opacity-60" />
             Reading the paper…
           </div>

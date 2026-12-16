@@ -14,26 +14,10 @@ export default {
           'amber-light': '#FAEEDA',
           'amber-dark': '#633806',
         },
-        // warm grey page + dark answer panels
+        // warm grey page + light surfaces
         page: '#e8e9e3',
         surface: '#fbfbf8',
         line: '#d6d7cf',
-        panel: {
-          DEFAULT: '#141612',
-          line: '#2a2d24',
-          divider: '#1f2119',
-          text: '#eceee6',
-          body: '#cfd2c6',
-          side: '#b5b9ab',
-          muted: '#8d917f',
-          faint: '#6d7163',
-        },
-        // accents readable on the dark panel
-        ondark: {
-          green: '#81C784',
-          amber: '#f5c242',
-          coral: '#ff8a63',
-        },
       },
       fontFamily: {
         sans: ['Inter', 'system-ui', 'sans-serif'],

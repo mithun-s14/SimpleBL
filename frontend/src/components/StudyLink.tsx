@@ -6,29 +6,17 @@ interface StudyLinkProps {
   onAsk: (study: Study) => void;
   saved: boolean;
   onToggleSave: (study: Study) => void;
-  /** dark = inside an answer panel; light = on the page */
-  tone?: 'dark' | 'light';
 }
 
-const TONES = {
-  dark: {
-    idx: 'text-panel-faint',
-    title: 'text-[#dfe2d6] hover:text-ondark-green',
-    meta: 'text-panel-faint',
-    btn: 'text-panel-faint hover:bg-[#23261e] hover:text-panel-text',
-    on: 'text-ondark-green',
-  },
-  light: {
-    idx: 'text-gray-400',
-    title: 'text-gray-900 hover:text-brand-green',
-    meta: 'text-gray-400',
-    btn: 'text-gray-400 hover:bg-[#eeefe9] hover:text-gray-900',
-    on: 'text-brand-green',
-  },
+const t = {
+  idx: 'text-gray-400',
+  title: 'text-gray-900 hover:text-brand-green',
+  meta: 'text-gray-400',
+  btn: 'text-gray-400 hover:bg-[#eeefe9] hover:text-gray-900',
+  on: 'text-brand-green',
 };
 
-export default function StudyLink({ study, index, onAsk, saved, onToggleSave, tone = 'dark' }: StudyLinkProps) {
-  const t = TONES[tone];
+export default function StudyLink({ study, index, onAsk, saved, onToggleSave }: StudyLinkProps) {
   const btn = `w-7 h-7 grid place-items-center rounded-md transition-[transform,background-color,color] duration-150 active:scale-[0.92]`;
   return (
     <div className="grid grid-cols-[22px_minmax(0,1fr)_auto_28px_28px] items-center gap-2.5 py-[7px]">
