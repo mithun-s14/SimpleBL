@@ -1,3 +1,4 @@
+import { errorMessage } from './errorMessage';
 import { useState } from 'react';
 import { ChatMessage } from './types';
 
@@ -28,7 +29,7 @@ export function useStudyChat(mode?: 'debate') {
       setFullText((prev) => ({ ...prev, [pmid]: data.fullTextAvailable }));
       reply = data.reply;
     } catch (err) {
-      reply = err instanceof Error ? err.message : 'Something went wrong. Please try again.';
+      reply = errorMessage(err, 'Something went wrong. Please try again.');
     } finally {
       setLoading(false);
     }

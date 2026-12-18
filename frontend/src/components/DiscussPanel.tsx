@@ -1,3 +1,4 @@
+import { errorMessage } from '../errorMessage';
 import { FormEvent, useState } from 'react';
 import { Study } from '../types';
 import StudyChatModal from './StudyChatModal';
@@ -32,7 +33,7 @@ export default function DiscussPanel() {
       if (/^\d+$/.test(query.trim()) && studies.length === 1) setActive(studies[0]);
       setResults(studies);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Search failed. Please try again.');
+      setError(errorMessage(err, 'Search failed. Please try again.'));
     } finally {
       setLoading(false);
     }

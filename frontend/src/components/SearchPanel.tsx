@@ -1,3 +1,4 @@
+import { errorMessage } from '../errorMessage';
 import { useState, useRef, useEffect, KeyboardEvent, ChangeEvent, FormEvent } from 'react';
 import { SearchResult, Study } from '../types';
 import ResultCard from './ResultCard';
@@ -114,7 +115,7 @@ export default function SearchPanel({ active, userId, onRequireLogin }: SearchPa
     } catch (err) {
       updateTurn(id, {
         status: 'error',
-        error: err instanceof Error ? err.message : 'Could not load results. Please try again.',
+        error: errorMessage(err, 'Could not load results. Please try again.'),
       });
     }
   };
