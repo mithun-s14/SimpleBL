@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { resolvePmcId } from '../src/pmc';
 import { buildStudyChatMessages, parseChatHistory } from '../src/studyChat';
 
 const user = (content: string) => ({ role: 'user', content });
@@ -35,4 +36,14 @@ test('paper text never reaches the system message and cannot break out of its JS
     assert.equal(fullText ? parsed.fullText : parsed.abstract, evil);
     assert.deepEqual(question, user('hi'));
   }
+});
+
+test('resolves the article itself in PMC, never a paper that cites it', async (t) => {
+  const cites = { linkname: 'pubmed_pmc_refs', links: ['999'] };
+  const own = { linkname: 'pubmed_pmc', links: ['111'] };
+  let linksetdbs = [cites];
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ linksets: [{ linksetdbs }] }));
+  assert.equal(await resolvePmcId('1'), null);
+  linksetdbs = [cites, own];
+  assert.equal(await resolvePmcId('1'), '111');
 });
