@@ -22,9 +22,10 @@ export async function resolvePmcId(pmid: string): Promise<string | null> {
     const res = await fetchWithTimeout(url);
     if (!res.ok) return null;
     const data = (await res.json()) as {
-      linksets?: Array<{ linksetdbs?: Array<{ links?: string[] }> }>;
+      linksets?: Array<{ linksetdbs?: Array<{ linkname: string; links?: string[] }> }>;
     };
-    const links = data.linksets?.[0]?.linksetdbs?.[0]?.links;
+    // elink also returns pubmed_pmc_refs: other papers that cite this one
+    const links = data.linksets?.[0]?.linksetdbs?.find((l) => l.linkname === 'pubmed_pmc')?.links;
     return links && links.length > 0 ? links[0] : null;
   } catch (err) {
     console.warn('[pmc] resolvePmcId failed:', err);
