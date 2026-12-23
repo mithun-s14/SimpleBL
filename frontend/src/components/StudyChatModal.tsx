@@ -144,6 +144,7 @@ export default function StudyChatModal({
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
+            maxLength={2000}
             aria-label={placeholder}
             rows={1}
             className="flex-1 min-w-0 resize-none bg-transparent py-1.5 text-[14px] text-gray-900 placeholder-gray-400 outline-none"

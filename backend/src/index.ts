@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import { fetchPubMedAbstracts, buildContextBlock, fetchArticleByPmid } from './pubmed';
 import { resolvePmcId, fetchPmcFullText } from './pmc';
+import { ChatMessage, buildStudyChatMessages, parseChatHistory } from './studyChat';
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
@@ -47,7 +48,7 @@ Rules:
 - Return ONLY the raw JSON object. No markdown, no code fences, no extra text.`;
 
 async function callLLM(
-  messages: Array<{ role: string; content: string }>
+  messages: ChatMessage[]
 ): Promise<string> {
   const apiKey = process.env.GROQ_API_KEY;
   if (!apiKey) throw new Error('GROQ_API_KEY is not set');
@@ -167,55 +168,21 @@ app.get('/api/studies/search', async (req: Request, res: Response) => {
   );
 });
 
-const DEBATE_RULES = `
-- This is a DEBATE. Act as a sharp, fair critical-appraisal partner, not a cheerleader for the study or the user.
-- When the user makes a claim, test it against the study: agree where the text supports it, push back where it doesn't, and quote or cite the specific finding.
-- When asked to argue a side (or to counter a point), steelman it using the study, then name the strongest counterpoint.
-- Proactively raise limitations that matter: sample size, population (trained vs untrained, sex, age), duration, design (RCT vs observational), outcome measures, funding/conflicts if stated, and how far the results generalize.
-- You may use general research-methods knowledge to critique the design, but never invent data the text doesn't contain. Label any outside reasoning as such.`;
-
-function buildStudyChatSystemPrompt(
-  article: { pmid: string; title: string; authors: string; year: string; abstract: string },
-  fullText: string | null,
-  debate = false
-): string {
-  const source = fullText
-    ? `=== FULL TEXT (open-access, via PMC) ===\n${fullText}`
-    : `=== ABSTRACT ONLY (full text is not freely available for this study) ===\n${article.abstract}`;
-
-  return `You are a research assistant answering questions about ONE specific study.
-
-Title: ${article.title}
-Authors: ${article.authors}${article.year ? ` (${article.year})` : ''}
-PMID: ${article.pmid}
-URL: https://pubmed.ncbi.nlm.nih.gov/${article.pmid}/
-
-${source}
-
-Rules:
-- Answer only using the text provided above. Do not invent methods, numbers, or findings that aren't in it.
-- If the user asks something the provided text doesn't cover, say so plainly (e.g. "The abstract doesn't go into that — you'd need the full paper for that detail") and point them to the PubMed link. Never guess.
-- ${fullText ? 'You have the full text of the paper, so you can discuss methods, results, and discussion in detail.' : 'You only have the abstract, so avoid claiming specifics (exact statistics, detailed methodology) beyond what it states — be upfront that finer detail requires the full paper, which may sit behind a publisher paywall.'}
-- Keep answers concise: 2-4 sentences unless the user asks for more detail.${debate ? DEBATE_RULES : ''}`;
-}
-
 app.post('/api/study/chat', async (req: Request, res: Response) => {
-  const { pmid, messages, mode } = req.body as {
-    pmid?: string;
-    messages?: Array<{ role: string; content: string }>;
-    mode?: string;
-  };
+  const { pmid, messages, mode } = req.body as { pmid?: unknown; messages?: unknown; mode?: unknown };
 
-  if (!pmid || typeof pmid !== 'string' || !pmid.trim()) {
-    res.status(400).json({ error: 'pmid is required' });
+  // Digits only: the PMID is interpolated into the NCBI request URL
+  if (typeof pmid !== 'string' || !/^\d+$/.test(pmid)) {
+    res.status(400).json({ error: 'pmid must be a numeric PubMed ID' });
     return;
   }
-  if (!Array.isArray(messages) || messages.length === 0) {
-    res.status(400).json({ error: 'messages is required' });
+  const history = parseChatHistory(messages);
+  if (!history) {
+    res.status(400).json({ error: 'messages must be user/assistant turns ending with a user message of 2000 characters or fewer' });
     return;
   }
 
-  const article = await fetchArticleByPmid(pmid.trim());
+  const article = await fetchArticleByPmid(pmid);
   if (!article) {
     res.status(404).json({ error: 'Study not found' });
     return;
@@ -224,10 +191,8 @@ app.post('/api/study/chat', async (req: Request, res: Response) => {
   const pmcId = await resolvePmcId(article.pmid);
   const fullText = pmcId ? await fetchPmcFullText(pmcId) : null;
 
-  const systemPrompt = buildStudyChatSystemPrompt(article, fullText, mode === 'debate');
-
   try {
-    const reply = await callLLM([{ role: 'system', content: systemPrompt }, ...messages]);
+    const reply = await callLLM(buildStudyChatMessages(article, fullText, history, mode === 'debate'));
     res.json({ reply, fullTextAvailable: Boolean(fullText) });
   } catch (err) {
     console.error('[/api/study/chat]', err);
