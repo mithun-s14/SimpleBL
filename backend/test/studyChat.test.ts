@@ -38,6 +38,14 @@ test('paper text never reaches the system message and cannot break out of its JS
   }
 });
 
+test('the abstract is always sent, since truncated full text can lose the results', () => {
+  const article = { pmid: '1', title: 't', authors: 'a', year: '2020', abstract: 'Strength rose 12%.' };
+  for (const fullText of [null, 'Introduction and methods only']) {
+    const sent = buildStudyChatMessages(article, fullText, parseChatHistory([user('hi')])!);
+    assert.equal(JSON.parse(sent[1].content).abstract, 'Strength rose 12%.');
+  }
+});
+
 test('resolves the article itself in PMC, never a paper that cites it', async (t) => {
   const cites = { linkname: 'pubmed_pmc_refs', links: ['999'] };
   const own = { linkname: 'pubmed_pmc', links: ['111'] };
